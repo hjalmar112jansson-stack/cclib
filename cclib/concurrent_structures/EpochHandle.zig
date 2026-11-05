@@ -3,6 +3,8 @@ const Atomic = std.atomic.Value;
 
 pub fn EpochHandle(comptime T:type) type {
 
+    //TODO:working but again in need of some tweaks and better handling regarding OOM errors, currently very lacking in that regard!
+
     comptime {
         if (@typeInfo(T) != .pointer) {
             @compileError("EpochManager T must be a pointer type");

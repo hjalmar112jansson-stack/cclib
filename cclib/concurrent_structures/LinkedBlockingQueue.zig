@@ -3,6 +3,8 @@ const lock = @import("../primitives/ReentrantLock.zig").ReentrantLock;
 
 pub fn LinkedBlockingQueue(comptime T: type) type {
 
+    //TODO: this here will be rewritten
+
     return struct {
 
         const Node = struct {

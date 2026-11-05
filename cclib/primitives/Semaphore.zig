@@ -5,6 +5,8 @@ const ALL:u32 = std.math.maxInt(u32);
 
 pub const Semaphore = struct {
 
+    //TODO:this will be rewritten, way to messy and extensive for what the original purpose was
+
     const Self = @This();
     permits:i32,
     max_permits:i32,

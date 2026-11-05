@@ -6,6 +6,8 @@ const ebr = @import("EpochHandle.zig").EpochHandle;
 
 pub fn ConcurrentSkipList(comptime K: type, comptime V: type, comptime Context: type, comptime max_level: usize) type {
 
+    //TODO: add comptime checks here
+
     return struct {
 
         const Self = @This();

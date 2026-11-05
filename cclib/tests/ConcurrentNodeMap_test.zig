@@ -1,5 +1,5 @@
 const std = @import("std");
-const ebr = @import("../concurrent_structures/EpochHandle.zig").EpochHandle;
+const ebr = @import("ro").EpochHandle;
 const map = @import("../concurrent_structures/ConcurrentNodeMap.zig").ConcurrentNodeMap;
 const Atomic = std.atomic.Value;
 
