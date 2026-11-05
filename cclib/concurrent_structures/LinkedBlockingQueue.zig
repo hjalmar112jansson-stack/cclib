@@ -5,8 +5,6 @@ pub fn LinkedBlockingQueue(comptime T: type) type {
 
     return struct {
 
-
-
         const Node = struct {
 
             data:?T,

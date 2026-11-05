@@ -11,7 +11,7 @@ OverflowException, TooSmallArgumentException,
 
 //could also need a minor rewrite
 
-pub fn StaticConcurrentHashMap(comptime K:type, comptime V:type, comptime Context:type) type {
+pub fn ConcurrentNodeMap(comptime K:type, comptime V:type, comptime Context:type) type {
 
     comptime {
         if (!@hasDecl(Context, "hash")) {

@@ -1,5 +1,5 @@
 const std = @import("std");
-const ConcurrentSkipList = @import("../concurrent_structures/ConcurrentSkipList.zig").ConcurrentSkipList;
+const ConcurrentSkipList = @import("../concurrent_structures/ConcurrentSkipListMap.zig").ConcurrentSkipList;
 
 const U64Context = struct {
     pub fn compare(a: u64, b: u64) i8 {
