@@ -44,6 +44,14 @@ pub const TimeOutClock = struct {
         return std.Io.Duration.fromNanoseconds(left);
     }
 
+    pub fn getAsTimeout(self: *const Self, time_remaining:std.Io.Duration) std.Io.Timeout {
+        _=self;
+        return std.Io.Timeout{ .duration = .{
+            .raw = time_remaining,
+            .clock = .awake,
+        } };
+    }
+
     inline fn TimeoutInNs(timeout: usize, time_unit: TimeUnit) usize {
         const timeout_ns = switch (time_unit) {
             .nanoseconds => timeout,

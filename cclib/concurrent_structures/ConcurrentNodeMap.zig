@@ -360,6 +360,7 @@ pub fn ConcurrentNodeMap(comptime K:type, comptime V:type, comptime Context:type
 
         }
 
+        //returns true only if the value changed and differed from the equal comparison
         pub fn compute(self:*Self, key:K, comp_function:*const fn(K, ?V)?V, equal:*const fn(?V,?V) bool) !bool {
 
             try ensureIsRegisted(self);
@@ -503,7 +504,7 @@ pub fn ConcurrentNodeMap(comptime K:type, comptime V:type, comptime Context:type
         }
         
         
-
+      //only to be called when holding the relevant bucket mutex
         fn putNoCondition(self:*Self, bucket:*Bucket, key:K, value:V) !void {
 
             const existed_prior = try replace(self, bucket, key, value);
@@ -633,7 +634,7 @@ pub fn ConcurrentNodeMap(comptime K:type, comptime V:type, comptime Context:type
 
         }
 
-      pub inline fn ensureIsRegisted(self:*Self) !void{
+       inline fn ensureIsRegisted(self:*Self) !void{
 
             if(!registered){
                 @branchHint(.unlikely);
