@@ -12,6 +12,7 @@
 const std = @import("std");
 const Timeout = @import("../primitives/TimeOutClock.zig").TimeOutClock;
 const Semaphore = @import("../primitives/Semaphore.zig").Semaphore;
+const CyclicBarrier = @import("../primitives/CyclicBarrier.zig").CyclicBarrier;
 
 const testing = std.testing;
 const io = testing.io;
@@ -412,3 +413,4 @@ test "mt: producers and consumers conserve permits" {
     try testing.expectEqual(@as(u32, n_each * per_thread), ctx.consumed.load(.acquire));
     try testing.expectEqual(@as(u32, 0), s.currentAvailablePermits());
 }
+

@@ -1,12 +1,8 @@
 const std = @import("std");
 const Timeout = @import("TimeOutClock.zig").TimeOutClock;
 
-
 const SUCCESSFULL_ACQUIRE = std.math.minInt(i64);
 const ALL = std.math.maxInt(u32);
-
-
-
 
 pub const Semaphore = struct {
 
@@ -63,7 +59,7 @@ pub const Semaphore = struct {
             if(tryAcquirePermits(self, nbr_of_permits))|observed| {
 
                 const remaining = timeout_clock.remaining();
-                
+
                 if(remaining.nanoseconds <= 0) {
                     return err.timedoutException;
                 }

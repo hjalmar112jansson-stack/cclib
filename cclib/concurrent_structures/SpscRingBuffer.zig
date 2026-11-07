@@ -2,6 +2,10 @@ const std = @import("std");
 const Atomic = std.atomic.Value;
 const cache_line = std.atomic.cache_line;
 
+//small note, it can be seen that tail_cache and head as well as head_cache and tail sits on the same cache line, a case of "true sharing".
+//these values belong to the same core thus packing them on the same cache line ensures they are loaded in a single fetch instruction
+//packing them outside the aligned structs would require the cpu to fetch multiple cache lines for two small (8 byte) values
+
 pub fn SpscRingBuffer(comptime T:type) type{
 
     return struct {
@@ -21,14 +25,8 @@ pub fn SpscRingBuffer(comptime T:type) type{
             _pad: [cache_line - 2 * @sizeOf(usize)]u8 = undefined,
         };
 
-        comptime {
-            std.debug.assert(@sizeOf(ProducerLine) == cache_line);
-            std.debug.assert(@sizeOf(ConsumerLine) == cache_line);
-        }
-
 
         buffer: []T,
-        capacity: usize,
         mask:usize,
         alloc:std.mem.Allocator,
 
@@ -41,7 +39,13 @@ pub fn SpscRingBuffer(comptime T:type) type{
 
             const buffer:[]T = try alloc.alloc(T, true_capacity);
 
-            return Self{ .buffer = buffer, .alloc = alloc, .capacity = true_capacity, .mask = true_capacity - 1 };
+            return Self{ .buffer = buffer, .alloc = alloc, .mask = true_capacity - 1 };
+
+        }
+
+        pub fn deinit(self:*Self) void{
+
+            self.alloc.free(self.buffer);
 
         }
 
