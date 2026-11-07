@@ -1,61 +1,97 @@
 const std = @import("std");
 const Atomic = std.atomic.Value;
+const cache_line = std.atomic.cache_line;
 
 pub fn SpscRingBuffer(comptime T:type) type{
 
     return struct {
-
         const Self = @This();
 
+
+        const ProducerLine = struct {
+            tail: Atomic(usize) = Atomic(usize).init(0),
+            head_cache: usize = 0,
+            _pad: [cache_line - 2 * @sizeOf(usize)]u8 = undefined,
+        };
+
+
+        const ConsumerLine = struct {
+            head: Atomic(usize) = Atomic(usize).init(0),
+            tail_cache: usize = 0,
+            _pad: [cache_line - 2 * @sizeOf(usize)]u8 = undefined,
+        };
+
+        comptime {
+            std.debug.assert(@sizeOf(ProducerLine) == cache_line);
+            std.debug.assert(@sizeOf(ConsumerLine) == cache_line);
+        }
+
+
+        buffer: []T,
+        capacity: usize,
+        mask:usize,
         alloc:std.mem.Allocator,
-        io:std.Io,
 
-        head:Atomic(u64) align(64) = Atomic(u64).init(0),
-        head_lock:std.Io.Mutex = .init,
+        producer: ProducerLine align(cache_line) = .{},
+        consumer: ConsumerLine align(cache_line) = .{},
 
-        tail:Atomic(u64) align(64)= Atomic(u64).init(0),
-        tail_lock:std.Io.Mutex = .init,
-        buffer:[]T align(64),
-        size:usize,
+        pub fn init(capacity:usize, alloc:std.mem.Allocator) Self {
 
-        pub fn init(alloc:std.mem.Allocator, io:std.Io, size:usize) !Self{
+            const true_capacity = try roundUpCapacity(capacity);
 
-            const buffer:[]T = try alloc.alloc(T, size);
+            const buffer:[]T = try alloc.alloc(T, true_capacity);
 
-            return Self{ .alloc = alloc, .io = io,  .buffer = buffer, .size = size };
+            return Self{ .buffer = buffer, .alloc = alloc, .capacity = true_capacity, .mask = true_capacity - 1 };
 
         }
 
-        pub fn deinit(self:*Self) void {
+        pub fn push(self:*Self, value:T) bool {
 
-            self.alloc.free(self.buffer);
+            const curr_tail = self.producer.tail.load(.monotonic);
+            const next = (curr_tail + 1) & self.mask;
 
-        }
+            if(next == self.producer.head_cache){
 
-        pub fn put(self:*Self, value:T) !bool {
+                self.producer.head_cache = self.consumer.head.load(.acquire);
 
-            try self.tail_lock.lock(self.io);
-            defer self.tail_lock.unlock(self.io);
+                //was truly full
+                if(next == self.producer.head_cache){
+                    return false;
+                }
 
-            const tail_pos = self.tail.load(.monotonic) % self.size;
-
-            if( tail_pos == self.tail.load(.acquire) % self.size){
-                return false;
             }
 
-            _=self.*;
-            _=value;
-
-
-
+            self.buffer[curr_tail] = value;
+            self.producer.tail.store(next, .release);
+            return true;
 
         }
 
-        pub fn poll(self:*Self) ?T{
+        pub fn poll(self:*Self) ?T {
 
-            _=self.*;
+            const curr_head = self.consumer.head.load(.monotonic);
+
+            if(curr_head == self.consumer.tail_cache){
+                self.consumer.tail_cache = self.producer.tail.load(.acquire);
+
+                //was truly empty
+                if(curr_head == self.consumer.tail_cache){
+                    return null;
+                }
+            }
+
+            const value = self.buffer[curr_head];
+            self.consumer.head.store((curr_head + 1) & self.mask, .release);
+            return value;
         }
 
+
+         fn roundUpCapacity(requested: usize) !usize {
+            if (requested <= 1){
+                return 2;
+            }
+            return std.math.ceilPowerOfTwo(usize, requested);
+        }
     };
 
 }

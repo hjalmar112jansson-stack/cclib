@@ -3,13 +3,11 @@ const ebr = @import("EpochHandle.zig").EpochHandle;
 const Atomic = std.atomic.Value;
 
 
-const err = error {
+pub const err = error {
 OverflowException, TooSmallArgumentException,
 
 };
 
-
-//could also need a minor rewrite
 
 pub fn ConcurrentNodeMap(comptime K:type, comptime V:type, comptime Context:type) type {
 
