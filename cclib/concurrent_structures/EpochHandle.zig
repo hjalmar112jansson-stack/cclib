@@ -1,9 +1,16 @@
 const std = @import("std");
 const Atomic = std.atomic.Value;
 
+
+const NOT_ACTIVE = std.math.maxInt(usize);
+const EPOCH_MOD:usize = 3;
+const FREE_EPOCH_THRESHOLD = 2;
+
 pub fn EpochHandle(comptime T:type) type {
 
     //TODO:working but again in need of some tweaks and better handling regarding OOM errors, currently very lacking in that regard!
+
+
 
     comptime {
         if (@typeInfo(T) != .pointer) {
@@ -25,7 +32,7 @@ pub fn EpochHandle(comptime T:type) type {
 
     return struct {
 
-        const err = error {
+        pub const err = error {
 
         yetToEnterException, indexOutOfBoundsException,
 
@@ -33,9 +40,6 @@ pub fn EpochHandle(comptime T:type) type {
 
         const Self = @This();
 
-        const NOT_ACTIVE = std.math.maxInt(usize);
-        const EPOCH_MOD:usize = 3;
-        const FREE_EPOCH_THRESHOLD = 2;
 
         const Buffer = struct {
 
