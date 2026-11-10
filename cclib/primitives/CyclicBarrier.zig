@@ -80,7 +80,7 @@ pub fn CyclicBarrier(comptime function: anytype, comptime args: anytype) type {
             if (prev + 1 == self.barrier) {
 
                 if (has_function_call) {
-                    @call(.auto, function, args);
+                   _= @call(.auto, function, args);
                 }
 
                 @atomicStore(u32, &self.arrivals_count, 0, .release);
