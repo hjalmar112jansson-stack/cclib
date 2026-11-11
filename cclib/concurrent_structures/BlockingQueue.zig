@@ -117,9 +117,9 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
 
         pub fn init(size:usize, alloc:std.mem.Allocator, io:std.Io) !Self {
 
-            const dummy_segment = try Segment.create(arbitrary_block_size, alloc);
-            const producer:Producer = .{.tail = dummy_segment };
-            const consumer:Consumer = .{ .head = dummy_segment };
+            const init_segment = try Segment.create(arbitrary_block_size, alloc);
+            const producer:Producer = .{.tail = init_segment };
+            const consumer:Consumer = .{ .head = init_segment };
 
             return Self
             { .alloc = alloc, .io = io, .capacity = size,
@@ -131,76 +131,107 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
         pub fn add(self:*Self, value:T) !void {
 
             try self.prod.tail_lock.lock(self.io);
-            var curr_size = self.size.load(.acquire);
+            var prev_size = self.size.load(.acquire);
 
             defer {
                 self.prod.tail_lock.unlock(self.io);
-                if(curr_size == 0){
+                if(prev_size == 0){
                     signalNotEmpty(self);
                 }
             }
 
-            while (curr_size == self.capacity){
+            while (prev_size == self.capacity){
                 try self.prod.not_full_signal.wait(self.io, &self.prod.tail_lock);
-                curr_size = self.size.load(.acquire);
+                prev_size = self.size.load(.acquire);
             }
 
             if(!self.prod.tail.load(.monotonic).push(value)){
-
-                const new_segment = try Segment.create(arbitrary_block_size, self.alloc);
-                _= new_segment.*.push(value);
-
-                self.prod.tail.load(.monotonic).next_segment.store(new_segment, .release);
+                try handleFullSegment(self, value);
             }
 
 
-            self.size.fetchAdd(1, .acq_rel);
+            prev_size =self.size.fetchAdd(1, .acq_rel);
 
         }
 
         //polls the queue, blocks if empty until an entry is available
-        pub fn take(self:*Self) ?T {
+        pub fn take(self:*Self) !T {
 
             try self.cons.head_lock.lock(self.io);
-            var curr_size = self.size.load(.acquire);
+            var prev_size = self.size.load(.acquire);
 
             defer {
                 self.cons.head_lock.unlock(self.io);
-                if(curr_size == self.capacity){
+                if(prev_size == self.capacity){
                     signalNotFull(self);
                 }
             }
 
-            while(curr_size == 0){
+            while(prev_size == 0){
                 try self.cons.not_empty_signal.wait(self.io, &self.cons.head_lock);
-                curr_size = self.size.load(.acquire);
+                prev_size = self.size.load(.acquire);
             }
 
-            //no longer empty, take the current segment and pop it,
-            //in our case it should not be zero for blocking take but if exhausted
-            //see if it has a pointer to the next one (it should always have a next one for blocking take)
-            //pop the element and return it back
             const head_result = self.cons.head.load(.monotonic).*.pop();
+            var value:T = undefined;
 
             switch(head_result){
-                .item =>  return head_result.item,
-                .exhausted => return handleExhaust(self) orelse std.debug.panic("unreachable: has no next segment", .{}) ,
-                .empty => std.debug.panic("unreachable: empty from a blocking take", .{}),
+                .item => |item|  {value = item;},
+                .exhausted => {
+                    value = handleExhaust(self) orelse std.debug.panic("empty or lacked the next pointer in the chain, should not occur!", .{});
+
+                },
+                .empty => std.debug.panic("was empty for a blocking take, should not occur!", .{}),
             }
+
+            prev_size =self.size.fetchSub(1, .acq_rel);
+
+            return value;
+        }
+
+
+        ///TODO: implement non blocking poll and offer
+
+
+        pub fn poll(self:*Self) ?T {
+
+
+            _=self;
+
+
+        }
+
+
+        pub fn offer(self:*Self, value:T) bool {
+
+            
+        }
+
+        fn handleFullSegment(self:*Self, value:T) !void {
+
+            const new_segment = try Segment.create(arbitrary_block_size, self.alloc);
+            _= new_segment.*.push(value); //should never fail since it was just created and the space should always be > 0
+
+            self.prod.tail.load(.monotonic).next_segment.store(new_segment, .release);
+            self.prod.tail.store(new_segment, .monotonic);
 
         }
 
         fn handleExhaust(self:*Self) ?T {
 
-            const next_segment = self.cons.head.load(.monotonic).next_segment.load(.aquire);
+            const current_segment = self.cons.head.load(.monotonic);
+            const next_segment = current_segment.*.next_segment.load(.acquire);
             //move segment one step forward
             if(next_segment)|n_segment| {
+                //store new segment as head
                 self.cons.head.store(n_segment, .monotonic);
+                //free the old head as we move past it
+                current_segment.*.deinit(self.alloc);
 
                 const result = n_segment.*.pop();
 
                 switch(result){
-                    .item => return result.item,
+                    .item => |item| {return item;},
                     .empty => return null,
                     .exhausted => unreachable,
                 }
