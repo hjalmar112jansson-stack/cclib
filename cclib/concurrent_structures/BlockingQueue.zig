@@ -128,6 +128,7 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
         }
 
         //appends on entry to the queue, blocks if full till the queue is no longer full
+        //throws an error if thread was interrupted or if OOM occurred
         pub fn add(self:*Self, value:T) !void {
 
             try self.prod.tail_lock.lock(self.io);
@@ -154,7 +155,8 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
 
         }
 
-        //polls the queue, blocks if empty until an entry is available
+        //polls the queue, blocks if empty until an entry is available and returns the first value T
+        //throws an error if thread is interrupted or OOM occurs
         pub fn take(self:*Self) !T {
 
             try self.cons.head_lock.lock(self.io);
@@ -193,19 +195,66 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
         ///TODO: implement non blocking poll and offer
 
 
+        //tries to poll the queue, returns null if queue was empty or if thread was interrupted
+        //returns the first value T otherwise
         pub fn poll(self:*Self) ?T {
 
+            self.cons.head_lock.lock(self.io) catch return null;
+            var prev_size = self.size.load(.acquire);
 
-            _=self;
+            defer {
+                self.cons.head_lock.unlock(self.io);
+                if(prev_size == self.capacity){
+                    signalNotFull(self);
+                }
+            }
 
+            if(prev_size == 0){
+                return null;
+            }
 
+            const pop_result = self.cons.head.load(.monotonic).*.pop();
+            var value:?T = null;
+
+            switch(pop_result){
+                .item => |item| {value = item;},
+                .exhausted =>{ value = handleExhaust(self);},
+                .empty => value = null,
+            }
+
+            if(value){
+                prev_size = self.size.fetchSub(1, .acq_rel);
+            }
+            return value;
         }
 
-
+        //returns true if value T was added to the queue, returns false if the queue was full
+        //or if the thread was interrupted/OOM occurred
         pub fn offer(self:*Self, value:T) bool {
 
-            
+            self.prod.tail_lock.lock(self.io) catch return false;
+            var prev_size = self.size.load(.acquire);
+
+            defer {
+                self.prod.tail_lock.unlock(self.io);
+                if(prev_size == 0){
+                    signalNotEmpty(self);
+                }
+            }
+
+            if(prev_size == self.capacity){
+                return false;
+            }
+
+            if(!self.prod.tail.load(.monotonic).*.push(value)){
+                handleFullSegment(self, value) catch return false;
+            }
+
+            prev_size = self.size.fetchAdd(1, .acq_rel);
+            return true;
         }
+
+
 
         fn handleFullSegment(self:*Self, value:T) !void {
 
@@ -214,7 +263,6 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
 
             self.prod.tail.load(.monotonic).next_segment.store(new_segment, .release);
             self.prod.tail.store(new_segment, .monotonic);
-
         }
 
         fn handleExhaust(self:*Self) ?T {
