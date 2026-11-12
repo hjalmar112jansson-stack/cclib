@@ -147,11 +147,9 @@ pub fn ConcurrentNodeMap(comptime K:type, comptime V:type, comptime Context:type
                     if(iter.bucket_index == iter.nbr_of_buckets){
                         iter.has_next = false;
                     }
-
                 }
 
                 return entry;
-
             }
 
             //return the next node, or null if we dont have any more buckets to iterate over
@@ -478,7 +476,6 @@ pub fn ConcurrentNodeMap(comptime K:type, comptime V:type, comptime Context:type
         }
 
 
-
         fn probeForValue(key:K, bucket:*Bucket) ?V {
 
             var start_node = bucket.*.first_node.load(.acquire);
@@ -494,11 +491,9 @@ pub fn ConcurrentNodeMap(comptime K:type, comptime V:type, comptime Context:type
                 }
 
                 start_node = node.next_node.load(.acquire);
-
             }
 
             return null;
-
         }
         
         
@@ -508,11 +503,8 @@ pub fn ConcurrentNodeMap(comptime K:type, comptime V:type, comptime Context:type
             const existed_prior = try replace(self, bucket, key, value);
 
             if(!existed_prior){
-
                 try insert(self, bucket, key, value);
-
             }
-
         }
 
         fn insert(self:*Self,bucket:*Bucket,  key:K, value:V) !void {
@@ -524,8 +516,6 @@ pub fn ConcurrentNodeMap(comptime K:type, comptime V:type, comptime Context:type
             const curr_head_node = bucket.*.first_node.load(.monotonic);
             new_node.*.next_node.store(curr_head_node, .release);
             bucket.*.first_node.store(new_node, .release);
-
-
 
         }
 
@@ -556,7 +546,6 @@ pub fn ConcurrentNodeMap(comptime K:type, comptime V:type, comptime Context:type
             }
 
             return false;
-            
         }
 
         fn unlink(self:*Self, bucket:*Bucket, key:K) !bool{
@@ -568,13 +557,9 @@ pub fn ConcurrentNodeMap(comptime K:type, comptime V:type, comptime Context:type
                 const prev_node = result.prior_node;
                 
                 if(prev_node)|p_node| {
-                    
                     p_node.*.next_node.store(result.next_node, .release);
-                    
                 } else {
-
                     bucket.*.first_node.store(result.next_node, .release);
-
                 }
 
                 try self.epoch_handler.retire(result.current_node.?);
@@ -601,17 +586,13 @@ pub fn ConcurrentNodeMap(comptime K:type, comptime V:type, comptime Context:type
 
                     return TraverseResult{ .prior_node = prev_node, .current_node = node, .next_node = node.next_node.load(.monotonic) };
 
-
                 }
 
                 prev_node = node;
                 curr_node = node.*.next_node.load(.monotonic);
-
             }
 
             return null;
-
-
         }
 
 
@@ -639,9 +620,7 @@ pub fn ConcurrentNodeMap(comptime K:type, comptime V:type, comptime Context:type
                 try self.epoch_handler.register();
                 registered = true;
             }
-
         }
-
 
     };
 

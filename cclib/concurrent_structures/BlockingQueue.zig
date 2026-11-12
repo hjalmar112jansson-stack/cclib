@@ -92,7 +92,7 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
         };
 
         const Self = @This();
-        const padding_size = std.atomic.cache_line - @sizeOf(.pointer) - @sizeOf(std.Io.Mutex) - @sizeOf(std.Io.Condition);
+        const padding_size = std.atomic.cache_line - @sizeOf(*Segment) - @sizeOf(std.Io.Mutex) - @sizeOf(std.Io.Condition);
 
         const Producer = struct {
           tail:Atomic(*Segment),
@@ -115,6 +115,7 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
         prod:Producer align(std.atomic.cache_line),
         cons:Consumer align(std.atomic.cache_line),
 
+        //large struct, perhaps should be a create instead of init
         pub fn init(size:usize, alloc:std.mem.Allocator, io:std.Io) !Self {
 
             const init_segment = try Segment.create(arbitrary_block_size, alloc);
@@ -150,8 +151,7 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
                 try handleFullSegment(self, value);
             }
 
-
-            prev_size =self.size.fetchAdd(1, .acq_rel);
+            prev_size = self.size.fetchAdd(1, .acq_rel);
 
         }
 
@@ -174,10 +174,10 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
                 prev_size = self.size.load(.acquire);
             }
 
-            const head_result = self.cons.head.load(.monotonic).*.pop();
+            const pop_result = self.cons.head.load(.monotonic).*.pop();
             var value:T = undefined;
 
-            switch(head_result){
+            switch(pop_result){
                 .item => |item|  {value = item;},
                 .exhausted => {
                     value = handleExhaust(self) orelse std.debug.panic("empty or lacked the next pointer in the chain, should not occur!", .{});
@@ -186,13 +186,13 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
                 .empty => std.debug.panic("was empty for a blocking take, should not occur!", .{}),
             }
 
-            prev_size =self.size.fetchSub(1, .acq_rel);
+            prev_size = self.size.fetchSub(1, .acq_rel);
 
             return value;
         }
 
 
-        ///TODO: implement non blocking poll and offer
+        ///TODO: implement non blocking poll and offer --Done but not tested or benchmarked
 
 
         //tries to poll the queue, returns null if queue was empty or if thread was interrupted
@@ -204,6 +204,8 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
 
             defer {
                 self.cons.head_lock.unlock(self.io);
+                //could cause false positive when no element was polled
+                //though in theory this should not occur
                 if(prev_size == self.capacity){
                     signalNotFull(self);
                 }
@@ -222,7 +224,7 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
                 .empty => value = null,
             }
 
-            if(value){
+            if(value != null){
                 prev_size = self.size.fetchSub(1, .acq_rel);
             }
             return value;
@@ -236,7 +238,7 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
             var prev_size = self.size.load(.acquire);
 
             defer {
-                self.prod.tail_lock.unlock(self.io);
+               self.prod.tail_lock.unlock(self.io);
                 if(prev_size == 0){
                     signalNotEmpty(self);
                 }
@@ -253,7 +255,6 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
             prev_size = self.size.fetchAdd(1, .acq_rel);
             return true;
         }
-
 
 
         fn handleFullSegment(self:*Self, value:T) !void {

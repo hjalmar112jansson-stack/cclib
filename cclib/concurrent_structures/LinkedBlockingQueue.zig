@@ -5,6 +5,8 @@ pub fn LinkedBlockingQueue(comptime T: type) type {
 
     //TODO: this here will be rewritten
 
+    //This structure is outdated now and usage should be for the blockingqueue
+
     return struct {
 
         const Node = struct {

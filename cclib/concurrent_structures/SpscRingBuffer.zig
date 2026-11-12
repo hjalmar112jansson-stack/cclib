@@ -57,7 +57,6 @@ pub fn SpscRingBuffer(comptime T:type) type{
             if(next == self.producer.head_cache){
 
                 self.producer.head_cache = self.consumer.head.load(.acquire);
-
                 //was truly full
                 if(next == self.producer.head_cache){
                     return false;
@@ -71,7 +70,7 @@ pub fn SpscRingBuffer(comptime T:type) type{
 
         }
 
-        pub fn poll(self:*Self) ?T {
+        pub fn pop(self:*Self) ?T {
 
             const curr_head = self.consumer.head.load(.monotonic);
 

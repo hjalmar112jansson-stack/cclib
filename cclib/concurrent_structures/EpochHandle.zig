@@ -270,7 +270,6 @@ pub fn EpochHandle(comptime T:type) type {
 
         pub fn leave(self:*Self) void {
             _= self;
-
             thread_instance.thread_epoch.store(NOT_ACTIVE, .release);
         }
 
