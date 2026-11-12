@@ -119,13 +119,27 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
         pub fn init(size:usize, alloc:std.mem.Allocator, io:std.Io) !Self {
 
             const init_segment = try Segment.create(arbitrary_block_size, alloc);
-            const producer:Producer = .{.tail = init_segment };
-            const consumer:Consumer = .{ .head = init_segment };
+            const producer:Producer = .{.tail = Atomic(*Segment).init(init_segment) };
+            const consumer:Consumer = .{ .head = Atomic(*Segment).init(init_segment) };
 
             return Self
             { .alloc = alloc, .io = io, .capacity = size,
               .cons = consumer, .prod = producer,
             };
+        }
+
+        pub fn deinit(self:*Self) void {
+
+            var curr_segment:?*Segment = self.cons.head.load(.acquire);
+
+            while(curr_segment)|segment| {
+
+                curr_segment = segment.next_segment.load(.acquire);
+
+                segment.deinit(self.alloc);
+
+            }
+
         }
 
         //appends on entry to the queue, blocks if full till the queue is no longer full
@@ -137,9 +151,7 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
 
             defer {
                 self.prod.tail_lock.unlock(self.io);
-                if(prev_size == 0){
-                    signalNotEmpty(self);
-                }
+                signalNotEmpty(self);
             }
 
             while (prev_size == self.capacity){
@@ -164,9 +176,8 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
 
             defer {
                 self.cons.head_lock.unlock(self.io);
-                if(prev_size == self.capacity){
                     signalNotFull(self);
-                }
+
             }
 
             while(prev_size == 0){
@@ -204,11 +215,7 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
 
             defer {
                 self.cons.head_lock.unlock(self.io);
-                //could cause false positive when no element was polled
-                //though in theory this should not occur
-                if(prev_size == self.capacity){
                     signalNotFull(self);
-                }
             }
 
             if(prev_size == 0){
@@ -239,9 +246,8 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
 
             defer {
                self.prod.tail_lock.unlock(self.io);
-                if(prev_size == 0){
-                    signalNotEmpty(self);
-                }
+                signalNotEmpty(self);
+
             }
 
             if(prev_size == self.capacity){

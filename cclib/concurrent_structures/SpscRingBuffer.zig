@@ -33,7 +33,7 @@ pub fn SpscRingBuffer(comptime T:type) type{
         producer: ProducerLine align(cache_line) = .{},
         consumer: ConsumerLine align(cache_line) = .{},
 
-        pub fn init(capacity:usize, alloc:std.mem.Allocator) Self {
+        pub fn init(capacity:usize, alloc:std.mem.Allocator) !Self {
 
             const true_capacity = try roundUpCapacity(capacity);
 
