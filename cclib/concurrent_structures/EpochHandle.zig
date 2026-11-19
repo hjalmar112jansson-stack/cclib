@@ -51,13 +51,11 @@ pub fn EpochHandle(comptime T:type) type {
             thread_epoch:Atomic(usize) = Atomic(usize).init(NOT_ACTIVE),
             global_buffer_cell:*Cell = undefined,
             buffers:[3]Buffer = undefined,
-
         };
 
         const Node = struct {
             buffer:Buffer,
             next_node: ?*Node = null,
-
         };
 
         const CellHead = struct {

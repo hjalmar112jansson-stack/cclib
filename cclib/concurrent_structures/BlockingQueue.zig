@@ -177,7 +177,6 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
             defer {
                 self.cons.head_lock.unlock(self.io);
                     signalNotFull(self);
-
             }
 
             while(prev_size == 0){
@@ -192,7 +191,6 @@ pub fn LinkedBlockingQueue(comptime T:type) type {
                 .item => |item|  {value = item;},
                 .exhausted => {
                     value = handleExhaust(self) orelse std.debug.panic("empty or lacked the next pointer in the chain, should not occur!", .{});
-
                 },
                 .empty => std.debug.panic("was empty for a blocking take, should not occur!", .{}),
             }
