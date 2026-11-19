@@ -63,7 +63,11 @@ pub fn CyclicBarrier(comptime function: anytype, comptime args: anytype) type {
         is_broken: bool = false,
 
         pub fn init(barrier_limit: u32) Self {
-            std.debug.assert(barrier_limit > 0);
+
+            if(barrier_limit == 0){
+                barrier_limit = 1;
+            }
+
             return Self{ .barrier = barrier_limit };
         }
 

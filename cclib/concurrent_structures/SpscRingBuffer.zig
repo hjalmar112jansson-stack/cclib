@@ -3,7 +3,7 @@ const Atomic = std.atomic.Value;
 const cache_line = std.atomic.cache_line;
 
 //small note, it can be seen that tail_cache and head as well as head_cache and tail sits on the same cache line, a case of "true sharing".
-//these values belong to the same core thus packing them on the same cache line ensures they are loaded in a single fetch instruction
+//these values belong to the same thread thus packing them on the same cache line ensures they are loaded in a single fetch instruction
 //packing them outside the aligned structs would require the cpu to fetch multiple cache lines for two small (8 byte) values
 
 pub fn SpscRingBuffer(comptime T:type) type{

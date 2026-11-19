@@ -2,7 +2,9 @@ const std = @import("std");
 const Atomic = std.atomic.Value;
 const EpochHandle = @import("EpochHandle.zig").EpochHandle;
 
-const EMPTY = -1;
+
+//Concurrent stack implemented with a Treiber stack
+
 const CLEANUP_DUTY_THRESHOLD = 500;
 
 pub fn ConcurrentStack(comptime T:type) type {
@@ -55,7 +57,7 @@ pub fn ConcurrentStack(comptime T:type) type {
 
         pub fn pop(self:*Self) ?T{
 
-            ensureRegistered(self) catch return null; //could be thread interrupted also so maybe not this
+            ensureRegistered(self) catch return null; 
             self.ebr.enter();
             defer self.ebr.leave();
 
