@@ -112,8 +112,6 @@ pub fn CyclicBarrier(comptime function: anytype, comptime args: anytype) type {
         fn markBroken(self: *Self, io: Io) void {
             if (@atomicRmw(bool, &self.is_broken, .Xchg, true, .acq_rel)) return; // already broken
 
-            // Bump the futex word too, so a waiter that is just about to park sees a changed value
-            // and doesn't miss this wake-up.
             _ = @atomicRmw(u32, &self.global_cycle_count, .Add, 1, .acq_rel);
             io.futexWake(u32, &self.global_cycle_count, ALL);
         }

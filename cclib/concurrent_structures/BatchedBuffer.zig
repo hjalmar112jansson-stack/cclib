@@ -50,8 +50,8 @@ pub fn BatchedBuffer(comptime T:type) type {
 
         pub fn push(self:*Self, values:[]T) usize{
 
-            const curr_tail = self.producer.tail.load(.monotonic);
-            const next = (curr_tail + 1) & self.mask;
+            _=self;
+            _=values;
 
         }
 
